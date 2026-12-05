@@ -1548,6 +1548,17 @@ document.addEventListener('DOMContentLoaded', async () => {
         } else showToast('🔗 ' + x.견적품목 + ' → ' + name + ' 짝을 기억했어요');
         renderZoneAssignBoard();
     };
+    // 📂 기사별 일감·이익 접기 (12/5) — all: 기사별 일감 전체, bud: 인건비·이익. 이익은 처음에 접어 둔다
+    function 일감접힘() {
+        let v = {};
+        try { v = JSON.parse(localStorage.getItem('llbFold') || '{}') || {}; } catch (e) { v = {}; }
+        return { all: !!v.all, bud: v.bud === undefined ? true : !!v.bud };
+    }
+    window.toggleLaborFold = function (which) {
+        const v = 일감접힘(); v[which] = !v[which];
+        try { localStorage.setItem('llbFold', JSON.stringify(v)); } catch (e) { /* 저장 못 해도 이번엔 바꾼다 */ }
+        일감막대그리기();
+    };
     window.setLaborDay = function (i) {
         const days = 날목록(일감계획(activeProjectCode));
         일감날 = i === '' || i == null ? '' : ((days[i] || {}).k || '');
@@ -1620,7 +1631,15 @@ document.addEventListener('DOMContentLoaded', async () => {
         const list = Object.keys(r.by).map(n => Object.assign({ name: n }, r.by[n])).filter(w => w.value > 0 || w.pay).sort((a, b) => b.value - a.value);
         const bud = r.plan && r.plan.budget;
         const bv = 밑작업비율(activeProjectCode), bTxt = bv === BASE_DEFAULT ? '⅓' : bv + '%', sTxt = bv === BASE_DEFAULT ? '⅔' : (100 - bv) + '%';
-        let html = '<div class="llb-h">🧑‍🔧 기사별 일감 <span>' + (day ? '그날 기준 = 그날 페이 × ' + k : '기준 = 페이 × 날수 × ' + k) + ' (이득 ' + r.rate + '%)</span></div>' +
+        // 📂 접기 (12/5 사장님: 업무배정할 때 헷갈린다) — 기사별 일감 전체·이익 부분을 따로 접는다. 기기에 기억
+        const 접힘 = 일감접힘();
+        const LAB0 = { over: '⚠ 많음', low: '여유', nopay: '일당?' }, cnt = {};
+        list.forEach(w => { const st = !w.pay ? 'nopay' : w.value > w.goal * 1.05 ? 'over' : w.value < w.goal * 0.85 ? 'low' : 'ok'; cnt[st] = (cnt[st] || 0) + 1; });
+        const 요약 = ['over', 'low', 'nopay'].filter(s => cnt[s]).map(s => '<em class="llb-sum ' + s + '">' + LAB0[s] + ' ' + cnt[s] + '명</em>').join('') || (list.length ? '<em class="llb-sum ok">모두 알맞음</em>' : '');
+        const 머리 = '<button type="button" class="llb-h llb-fold" onclick="toggleLaborFold(\'all\')"><span class="llb-ht">🧑‍🔧 기사별 일감</span>' + (접힘.all ? 요약 : '') +
+            '<i class="llb-tg">' + (접힘.all ? '펼치기 ▾' : '접기 ▴') + '</i></button>';
+        if (접힘.all) { bar.style.display = ''; bar.className = 'labor-load-bar folded'; bar.innerHTML = 머리; return; }
+        let html = 머리 + '<div class="llb-basis">' + (day ? '그날 기준 = 그날 페이 × ' + k : '기준 = 페이 × 날수 × ' + k) + ' (이득 ' + r.rate + '%)</div>' +
             (days.length > 1 ? '<div class="llb-days"><button type="button" class="' + (day ? '' : 'on') + '" onclick="setLaborDay(\'\')">전체<small>' + days.length + '일</small></button>' +
                 days.map((d, i) => { const t = 날글(raw, d.k).split(' '); return '<button type="button" class="' + (day === d.k ? 'on' : '') + '" onclick="setLaborDay(' + i + ')">' + t[0] + '<small>' + (t[1] || d.s.length + '명') + '</small></button>'; }).join('') + '</div>' : '') +
             '<div class="llb-share"><span>밑작업 몫</span><button type="button" onclick="changeBaseShare(-5)">−</button><b>' + bTxt + '</b><button type="button" onclick="changeBaseShare(5)">＋</button>' +
@@ -1629,7 +1648,10 @@ document.addEventListener('DOMContentLoaded', async () => {
             // 💰 인건비 → 👷 기사 페이 → ✅ 실제 이득 → 🙋 내 근로소득 → 🏆 총이익 (11/14 사장님 2번 — 일정 앱 💰 카드와 같은 계산 Share.laborPlan)
             const over = bud.left < 0, m = (v) => Math.round(v * 10) / 10 + '만', k2 = (1 + (bud.rate || 50) / 100).toFixed(2).replace(/0$/, '').replace(/\.0$/, '');
             const row = (cls, label, val, sub) => '<div class="llb-br ' + cls + '"><span>' + label + '</span><b>' + val + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>';
-            html += '<div class="llb-bud' + (over ? ' over' : '') + '">' +
+            const 이익머리 = '<button type="button" class="llb-budh" onclick="toggleLaborFold(\'bud\')"><span>💰 인건비 · 이익</span>' +
+                (over ? '<em class="llb-sum over">⚠ 페이 예산 ' + m(-bud.left) + ' 넘음</em>' : '') + '<i class="llb-tg">' + (접힘.bud ? '펼치기 ▾' : '접기 ▴') + '</i></button>';
+            if (접힘.bud) html += 이익머리;
+            else html += 이익머리 + '<div class="llb-bud' + (over ? ' over' : '') + '">' +
                 row('', '💰 인건비', m(bud.labor), bud.quote > bud.labor ? '견적 ' + m(bud.quote) + ' − 자재 ' + m(bud.material) : '') +
                 row(over ? 'bad' : '', '👷 기사 페이', m(bud.paid), '예산 ' + m(bud.budget) + ' (인건비 ÷' + k2 + ') · ' + (over ? m(-bud.left) + ' 넘음' : m(bud.left) + ' 여유')) +
                 row(bud.net < 0 ? 'bad' : 'gain', '✅ 실제 이득', m(bud.net), '인건비 − 기사 페이' + (bud.own ? ' − 내 근로소득' : '') + (bud.adj < 0 ? ' − 할인 ' + m(-bud.adj) : bud.adj > 0 ? ' + 조정 ' + m(bud.adj) : '')) +
