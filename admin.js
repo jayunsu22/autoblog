@@ -4245,11 +4245,15 @@ document.addEventListener('DOMContentLoaded', async () => {
             const 값 = (e) => { const it = items.find(x => x.item === e.task.fields.시공품목 && x.stage === e.stage && x.who === filterWorkerName); return it ? it.won : 0; };
             cardEntries.forEach(e => { e.day = 하는날(pl, e.task.fields.시공품목, e.stage, filterWorkerName, saved); e.won = 값(e); if (!e.day && e.isCompleted) e.day = '_done'; });
             const groups = [''].concat(myDays, ['_done']);
-            // 날 탭 (11/14 사장님: 1일차·2일차로 바로 이동) — 위에 붙어 있고, 누르면 그 날로 내려간다
+            // 날 탭 (11/14 사장님: 1일차·2일차로 바로 이동) → 12/5 사장님: 위아래로 내려가면 불편 — 탭을 누르면 그날 일만 보인다.
+            // 카드는 모두 그려 두고 다른 날은 숨긴다 (서버로 보내는 카드 순서·날 번호가 화면 순서를 쓰기 때문)
             const tabs = document.createElement('div');
-            tabs.className = 'board-day-tabs';
+            tabs.className = 'board-day-tabs as-tabs';
             const undN = cardEntries.filter(e => !e.day).length;
-            tabs.innerHTML = (undN ? '<button type="button" class="und" data-k="">미정 <b>' + undN + '</b></button>' : '') +
+            let 탭 = '';
+            try { 탭 = localStorage.getItem('boardDayTab') || ''; } catch (er) { 탭 = ''; }
+            if (!(myDays.indexOf(탭) >= 0 || (탭 === '' && undN))) 탭 = myDays[0];
+            tabs.innerHTML = (undN ? '<button type="button" class="und" data-k="">미정<b>' + undN + '</b></button>' : '') +
                 myDays.map(k => {
                     const w = ((기사일감(null, k) || { by: {} }).by[filterWorkerName]) || null;
                     const over = w && w.pay && w.value > w.goal * 1.05;
@@ -4260,16 +4264,17 @@ document.addEventListener('DOMContentLoaded', async () => {
             const jt = document.querySelector('.board-jump-tabs');
             const jtH = jt && getComputedStyle(jt).position === 'sticky' ? jt.offsetHeight : 0;
             tabs.style.top = 'calc(var(--admin-header-h, 0px) + ' + jtH + 'px)';
+            const 날보이기 = (k) => {
+                tabs.querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.k === k));
+                boardAssignmentList.querySelectorAll('[data-day-group]').forEach(el => { el.hidden = !(el.dataset.dayGroup === k || el.dataset.dayGroup === '_done'); });
+            };
             tabs.addEventListener('click', ev => {
                 const b = ev.target.closest('button'); if (!b) return;
-                const h = boardAssignmentList.querySelector('.board-day-h[data-k="' + b.dataset.k + '"]');
-                if (!h) return;
-                const y = h.getBoundingClientRect().top + window.scrollY - (tabs.getBoundingClientRect().bottom - tabs.getBoundingClientRect().top) - parseFloat(getComputedStyle(tabs).top || '0') - 8;
-                // 마지막 날은 아래가 짧아 위까지 못 올라온다 — 모자란 만큼 아래 여백을 준다
-                const lack = y - (document.documentElement.scrollHeight - window.innerHeight);
-                if (lack > 0) boardAssignmentList.style.paddingBottom = Math.ceil(lack + (parseFloat(boardAssignmentList.style.paddingBottom) || 0)) + 'px';
-                window.scrollTo({ top: y, behavior: 'smooth' });
-                tabs.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+                try { localStorage.setItem('boardDayTab', b.dataset.k); } catch (er) { /* 이번만 */ }
+                날보이기(b.dataset.k);
+                // 탭이 화면 위로 지나갔으면 탭 바로 아래로 올려 준다
+                const r = tabs.getBoundingClientRect();
+                if (r.top < 0 || r.top > window.innerHeight * 0.6) window.scrollTo({ top: tabs.offsetTop - 8, behavior: 'smooth' });
             });
             boardAssignmentList.appendChild(tabs);
             groups.forEach(k => {
@@ -4278,6 +4283,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const h = document.createElement('div');
                 h.className = 'board-day-h' + (k ? '' : ' und');
                 h.dataset.k = k;
+                h.dataset.dayGroup = k;
                 const sum = list.reduce((a, e) => a + e.won, 0);
                 if (k === '_done') {
                     h.className = 'board-day-h done';
@@ -4293,13 +4299,15 @@ document.addEventListener('DOMContentLoaded', async () => {
                 if (k && k !== '_done' && !list.length) {
                     const em = document.createElement('div');
                     em.className = 'board-day-empty';
-                    em.textContent = '이날 맡은 일이 아직 없어요';
+                    em.textContent = '이날 맡은 일이 아직 없어요 — 다른 날 카드에서 하는 날을 이날로 고르세요';
+                    em.dataset.dayGroup = k;
                     boardAssignmentList.appendChild(em);
                 }
                 list.forEach(e => {
                     createAssignmentCard(e.task, e.stage, e.assignee);
                     count++;
                     const card = boardAssignmentList.lastElementChild;
+                    if (card) card.dataset.dayGroup = k;
                     const head = card && card.querySelector('.assignment-card-header');
                     if (!head) return;
                     const row = document.createElement('div');
@@ -4309,13 +4317,16 @@ document.addEventListener('DOMContentLoaded', async () => {
                     row.addEventListener('click', ev => {
                         const b = ev.target.closest('button'); if (!b) return;
                         ev.stopPropagation();
-                        하는날저장(e.task.fields.시공품목, e.stage, myDays[+b.dataset.k]);
+                        const to = myDays[+b.dataset.k];
+                        하는날저장(e.task.fields.시공품목, e.stage, to);
                         renderBoardAssignments();
+                        if (to !== e.day) showToast('📅 ' + e.task.fields.시공품목 + ' → ' + 날글(pl, to).split(' ')[0] + '로 옮겼어요');
                         try { 일감막대그리기(); } catch (er) { /* 일감 칸은 다음에 */ }
                     });
                     head.insertAdjacentElement('afterend', row);
                 });
             });
+            날보이기(탭);
         } else {
             cardEntries.forEach(({ task, stage, assignee }) => {
                 createAssignmentCard(task, stage, assignee);
