@@ -3456,7 +3456,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 sel = document.createElement('button');
                 sel.type = 'button';
                 sel.className = 'zone-assign-select zone-fld-go';
-                sel.addEventListener('click', () => 찍어넣기(찍기정보));
+                sel.addEventListener('click', () => 찍어넣기(찍기정보, stage));   // 누른 칸의 단계로
                 fld.classList.add(찍을단계(뒷정리).indexOf(stage) >= 0 ? 'paint' : 'paint-dim');
             } else {
                 sel = createZoneAssignSelect(itemName, stage, value, effectiveActive, fields, workers, isActive, 뒷정리 ? '담당' : '기사 선택');
@@ -3756,11 +3756,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         return i < 0 ? '' : 'wc' + (i % 8);
     }
     function 찍을단계(뒷정리) { return 뒷정리 ? ['시공'] : 찍기.stage === '둘' ? ['밑작업', '시공'] : [찍기.stage]; }
-    function 찍어넣기(c) {
+    function 찍어넣기(c, 칸단계) {
         if (찍기.who === null) return;
         const { itemName, fields, isActive, effectiveActive, 뒷정리, cur } = c;
         const 끝남 = (st) => isActive && !is매일(itemName) && !!(st === '밑작업' ? fields.밑작업완료 : fields.시공완료);
-        const stages = 찍을단계(뒷정리).filter(st => !끝남(st));
+        // 칸을 직접 누르면 그 칸 단계 (둘 다 고른 때는 둘 다), 품목 이름을 누르면 아래에서 고른 단계
+        const 단계들 = 칸단계 && !뒷정리 && 찍기.stage !== '둘' ? [칸단계] : 찍을단계(뒷정리);
+        const stages = 단계들.filter(st => !끝남(st));
         if (!stages.length) { showToast(itemName + ' — 이미 끝난 일이라 바꿀 수 없어요'); return; }
         let who = 찍기.who;
         // 같은 사람을 다시 찍으면 해제

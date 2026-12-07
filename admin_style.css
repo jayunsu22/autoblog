@@ -3451,7 +3451,7 @@ body {
 .zone-fld[class*="wc"] .zone-fld-g { background: rgba(255,255,255,.55); }
 .zone-fld.paint { box-shadow: 0 0 0 2px #f59e0b; }
 .zone-fld.paint .zone-fld-chev, .zone-fld.paint-dim .zone-fld-chev { display: none; }
-.zone-fld.paint-dim { opacity: .45; }
+.zone-fld.paint-dim { box-shadow: 0 0 0 1.5px #fcd34d; }
 .zone-item-row.painting .zone-item-name { cursor: pointer; }
 .zone-paint-dock { position: sticky; bottom: 0; z-index: 60; margin: 10px -6px 0; padding: 10px; background: #fff; border-radius: 16px; box-shadow: 0 -6px 18px rgba(15,23,42,.14); }
 .zone-paint-dock.on { box-shadow: 0 -6px 18px rgba(15,23,42,.14), 0 0 0 2px #1f2a44 inset; }
