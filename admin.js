@@ -3197,6 +3197,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const activeItems = currentDetailData.activeItems || []; // 이미 현장에 개설 완료된 품목들
         const tasks = currentDetailData.tasks || [];
         const workers = currentDetailData.workers || [];
+        try { 찍기판그리기(workers); } catch (e) { console.error('찍기판', e); }
 
         // 구역 탭은 실제 등록된 품목들의 구역 값 기준으로 동적으로 만듦 (2층/3층 등 새 구역이 나와도
         // 코드 수정 없이 자동으로 탭이 생김). 값이 비어있는 품목만 "기타"로 묶음
@@ -3410,6 +3411,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             : [['밑작업', '밑작업', effectivePrep, won * 밑몫()], ['시공', '시공', effectiveWrap, won * (1 - 밑몫())]];
         const assignWrap = document.createElement('div');
         assignWrap.className = 'zone-item-stages' + (stages.length === 1 ? ' one' : '');
+        const 찍기정보 = { itemName, fields, isActive, effectiveActive, 뒷정리, cur: { 밑작업: effectivePrep, 시공: effectiveWrap } };
         // a2r (11/14 사장님 고름): 칸 안 위에 '밑작업 5만', 아래 기사 이름 + 화살표, 오른쪽 띠 = 지침.
         // 진짜 <select> 를 칸 위에 투명하게 덮어 칸 어디를 눌러도 폰의 고르기 창이 열린다
         stages.forEach(([stage, label, value, part]) => {
@@ -3449,9 +3451,17 @@ document.addEventListener('DOMContentLoaded', async () => {
                     window.setLaborDay(otherIdx);
                     showToast(itemName + ' ' + label + '은(는) ' + value + '님 ' + otherTxt + ' 일이에요 — ' + otherTxt + ' 화면으로 옮겼어요. 여기서 바꿔 주세요');
                 });
+            } else if (찍기.who !== null) {
+                // 🖐 찍기 중 — 칸을 누르면 고르기 창 대신 고른 사람으로
+                sel = document.createElement('button');
+                sel.type = 'button';
+                sel.className = 'zone-assign-select zone-fld-go';
+                sel.addEventListener('click', () => 찍어넣기(찍기정보));
+                fld.classList.add(찍을단계(뒷정리).indexOf(stage) >= 0 ? 'paint' : 'paint-dim');
             } else {
                 sel = createZoneAssignSelect(itemName, stage, value, effectiveActive, fields, workers, isActive, 뒷정리 ? '담당' : '기사 선택');
             }
+            if (value && 기사색(value)) fld.classList.add(기사색(value));
             sel.setAttribute('aria-label', itemName + ' ' + label + ' 기사' + (otherTxt ? ' (' + otherTxt + ' 일)' : ''));
             if (sel.disabled) fld.classList.add('dis');
             main.appendChild(cap); main.appendChild(who); main.appendChild(sel);
@@ -3464,6 +3474,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
 
         row.classList.add('v2');
+        if (찍기.who !== null) {
+            row.classList.add('painting');
+            nameSpan.addEventListener('click', () => 찍어넣기(찍기정보));
+        }
         row.appendChild(top);
         row.appendChild(assignWrap);
         // 측정 대상 기사(⏱)에게 밑작업이 배정된 품목에만 (2026-10-24 사장님: 윤인재 작업에만)
@@ -3708,23 +3722,92 @@ document.addEventListener('DOMContentLoaded', async () => {
         select.value = effectiveValue || "";
 
         select.addEventListener('change', () => {
-            const serverValue = isActive ? (fields[stage + '기사'] || "") : "";
-            // 🧑‍🔧 기준을 넘으면 묻는다 (11/13) — [취소] 면 원래 사람으로
-            // 일감 계산이 어긋나 오류가 나도 배정은 막지 않는다 (11/14 영남 김정헌 배정 안 됨)
-            let ok = true;
-            try { ok = 일감경고통과(itemName, stage, select.value); } catch (e) { console.error('일감경고', e); }
-            if (!ok) { select.value = effectiveValue || ""; return; }
-            setZonePending(itemName, stage, select.value, serverValue);
-            // 📅 날 탭을 연 채로 여러 날 나오는 기사를 배정하면 그날 하는 일로 (11/13 A안)
-            try { if (일감날 && select.value) { const pl = 일감계획(activeProjectCode); if (pl && !pl.loading) {
-                const mine = 나오는날(pl, select.value);
-                if (mine.length > 1 && mine.indexOf(일감날) >= 0) 하는날저장(itemName, stage, 일감날);
-                else if (mine.length && mine.indexOf(일감날) < 0) showToast(select.value + '님은 ' + mine.map(k => 날글(pl, k).split(' ')[0]).join('·') + '에 나와요 — 그날 일로 들어가요. [저장]을 눌러 주세요');
-            } } } catch (e) { console.error('하는날', e); }
+            if (!배정바꾸기(itemName, stage, select.value, fields, isActive)) { select.value = effectiveValue || ""; return; }
             try { renderZoneAssignBoard(); } catch (e) { console.error('배정판', e); updateZoneSaveToolbar(); showToast(itemName + ' ' + stage + ' → ' + (select.value || '비움') + ' · [저장]을 눌러 주세요'); }
         });
 
         return select;
+    }
+    // 품목 한 단계의 담당을 바꾼다 (저장 전 변경으로). 고르기 칸·🖐 찍기가 같이 쓴다. false = 사장님이 [취소]
+    function 배정바꾸기(itemName, stage, value, fields, isActive) {
+        const serverValue = isActive ? (fields[stage + '기사'] || "") : "";
+        // 🧑‍🔧 기준을 넘으면 묻는다 (11/13) — [취소] 면 원래 사람으로
+        // 일감 계산이 어긋나 오류가 나도 배정은 막지 않는다 (11/14 영남 김정헌 배정 안 됨)
+        let ok = true;
+        try { ok = 일감경고통과(itemName, stage, value); } catch (e) { console.error('일감경고', e); }
+        if (!ok) return false;
+        setZonePending(itemName, stage, value, serverValue);
+        // 📅 날 탭을 연 채로 여러 날 나오는 기사를 배정하면 그날 하는 일로 (11/13 A안)
+        try { if (일감날 && value) { const pl = 일감계획(activeProjectCode); if (pl && !pl.loading) {
+            const mine = 나오는날(pl, value);
+            if (mine.length > 1 && mine.indexOf(일감날) >= 0) 하는날저장(itemName, stage, 일감날);
+            else if (mine.length && mine.indexOf(일감날) < 0) showToast(value + '님은 ' + mine.map(k => 날글(pl, k).split(' ')[0]).join('·') + '에 나와요 — 그날 일로 들어가요. [저장]을 눌러 주세요');
+        } } } catch (e) { console.error('하는날', e); }
+        return true;
+    }
+
+    /* 🖐 찍기 배정 (2026-12-07 사장님 A안: 품목마다 드롭다운이 불편) — 아래 고정 칸에서 밑작업/시공/둘 다 와 사람을 고르고
+       품목 카드를 누르면 그 사람으로. 같은 사람이 이미 있으면 해제. 사람을 안 고르면 예전처럼 칸을 눌러 고르기 */
+    let 찍기 = { who: null, stage: '시공' };   // who: null = 안 찍음, '' = 비우기
+    try { const s0 = localStorage.getItem('zonePaintStage'); if (s0 === '밑작업' || s0 === '시공' || s0 === '둘') 찍기.stage = s0; } catch (e) { /* 기본 시공 */ }
+    function 기사색(name) {
+        const ws = (currentDetailData && currentDetailData.workers) || [];
+        const i = ws.indexOf(name);
+        return i < 0 ? '' : 'wc' + (i % 8);
+    }
+    function 찍을단계(뒷정리) { return 뒷정리 ? ['시공'] : 찍기.stage === '둘' ? ['밑작업', '시공'] : [찍기.stage]; }
+    function 찍어넣기(c) {
+        if (찍기.who === null) return;
+        const { itemName, fields, isActive, effectiveActive, 뒷정리, cur } = c;
+        const 끝남 = (st) => isActive && !is매일(itemName) && !!(st === '밑작업' ? fields.밑작업완료 : fields.시공완료);
+        const stages = 찍을단계(뒷정리).filter(st => !끝남(st));
+        if (!stages.length) { showToast(itemName + ' — 이미 끝난 일이라 바꿀 수 없어요'); return; }
+        let who = 찍기.who;
+        // 같은 사람을 다시 찍으면 해제
+        if (who && stages.every(st => cur[st] === who)) who = '';
+        if (who && !effectiveActive) setZonePending(itemName, 'active', true, isActive);   // 꺼진 품목은 켜면서 배정
+        const done = [];
+        for (const st of stages) {
+            if (cur[st] === who) continue;
+            if (!배정바꾸기(itemName, st, who, fields, isActive)) break;
+            done.push(st);
+        }
+        renderZoneAssignBoard();
+        if (done.length) showToast((who ? '🖐 ' : '✕ ') + itemName + ' ' + done.join('·') + (who ? ' → ' + who : ' 비움') + ' · [저장]을 눌러 주세요');
+    }
+    window.setZonePaint = function (kind, v) {
+        if (kind === 'stage') { 찍기.stage = v; try { localStorage.setItem('zonePaintStage', v); } catch (e) { /* 이번만 */ } }
+        else if (kind === 'who') 찍기.who = 찍기.who === v ? null : v;
+        else if (kind === 'off') 찍기.who = null;
+        renderZoneAssignBoard();
+    };
+    function 찍기판그리기(workers) {
+        let dock = document.getElementById('zonePaintDock');
+        const list = document.getElementById('zoneAssignItemList');
+        if (!dock && list) { dock = document.createElement('div'); dock.id = 'zonePaintDock'; list.insertAdjacentElement('afterend', dock); }
+        if (!dock) return;
+        if (!workers.length) { dock.style.display = 'none'; return; }
+        dock.style.display = '';
+        if (찍기.who && workers.indexOf(찍기.who) < 0) 찍기.who = null;
+        let by = {};
+        try { const r = 기사일감(null, 일감날); by = (r && r.by) || {}; } catch (e) { by = {}; }
+        const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        const 상태 = (n) => { const w = by[n]; if (!w || !w.pay) return ''; return w.value > w.goal * 1.05 ? '<small class="over">⚠많음</small>' : w.value < w.goal * 0.85 ? '<small>여유</small>' : '<small>알맞음</small>'; };
+        const segs = [['밑작업', '밑작업'], ['시공', '시공'], ['둘', '둘 다']].map(([k, l]) => '<button type="button" class="' + (찍기.stage === k ? 'on' : '') + '" onclick="setZonePaint(\'stage\',\'' + k + '\')">' + l + '</button>').join('');
+        const ppl = workers.map((n, i) => '<button type="button" class="zp-p ' + 기사색(n) + (찍기.who === n ? ' on' : '') + '" data-w="' + i + '">' + esc(n) + 상태(n) + '</button>').join('') +
+            '<button type="button" class="zp-p zp-clear' + (찍기.who === '' ? ' on' : '') + '" data-w="-1">✕ 비우기</button>';
+        dock.onclick = (ev) => {
+            const b = ev.target.closest('[data-w]'); if (!b) return;
+            const i = +b.dataset.w;
+            window.setZonePaint('who', i < 0 ? '' : workers[i]);
+        };
+        const stTxt = 찍기.stage === '둘' ? '밑작업·시공' : 찍기.stage;
+        const tip = 찍기.who === null ? '사람을 고르면 품목을 눌러 바로 배정해요'
+            : 찍기.who === '' ? '✕ 비우기 · ' + stTxt + ' — 누른 품목의 담당을 비워요'
+            : '🖐 ' + esc(찍기.who) + ' · ' + stTxt + ' — 품목을 누르세요 (같은 사람이면 해제)';
+        dock.className = 'zone-paint-dock' + (찍기.who !== null ? ' on' : '');
+        dock.innerHTML = '<div class="zp-seg">' + segs + '</div><div class="zp-ppl">' + ppl + '</div>' +
+            '<div class="zp-tip"><span>' + tip + '</span>' + (찍기.who !== null ? '<button type="button" onclick="setZonePaint(\'off\')">그만</button>' : '') + '</div>';
     }
 
     // ===== 품목별 밑작업/시공 지침 편집 모달 (기사 배정 없이도 바로 편집 가능) =====

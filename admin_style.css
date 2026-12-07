@@ -3439,3 +3439,32 @@ body {
 .board-day-tabs.as-tabs button.und.on { background: #fff; border-color: #f5b544; }
 .board-day-tabs.as-tabs button.und b { display: block; font-size: 17px; }
 .board-day-tabs.as-tabs ~ .board-day-h { margin-top: 10px; }
+/* 🖐 찍기 배정 (2026-12-07 A안) — 사람 색 · 아래 고정 칸 */
+.zone-fld.wc0 { background: #eff6ff; border-color: #bfdbfe; } .zone-fld.wc0 .zone-fld-who { color: #1e40af; }
+.zone-fld.wc1 { background: #f0fdf4; border-color: #bbf7d0; } .zone-fld.wc1 .zone-fld-who { color: #166534; }
+.zone-fld.wc2 { background: #fdf2f8; border-color: #fbcfe8; } .zone-fld.wc2 .zone-fld-who { color: #9d174d; }
+.zone-fld.wc3 { background: #fffbeb; border-color: #fde68a; } .zone-fld.wc3 .zone-fld-who { color: #92400e; }
+.zone-fld.wc4 { background: #f5f3ff; border-color: #ddd6fe; } .zone-fld.wc4 .zone-fld-who { color: #5b21b6; }
+.zone-fld.wc5 { background: #ecfeff; border-color: #a5f3fc; } .zone-fld.wc5 .zone-fld-who { color: #155e75; }
+.zone-fld.wc6 { background: #fff1f2; border-color: #fecdd3; } .zone-fld.wc6 .zone-fld-who { color: #9f1239; }
+.zone-fld.wc7 { background: #f7fee7; border-color: #d9f99d; } .zone-fld.wc7 .zone-fld-who { color: #3f6212; }
+.zone-fld[class*="wc"] .zone-fld-g { background: rgba(255,255,255,.55); }
+.zone-fld.paint { box-shadow: 0 0 0 2px #f59e0b; }
+.zone-fld.paint .zone-fld-chev, .zone-fld.paint-dim .zone-fld-chev { display: none; }
+.zone-fld.paint-dim { opacity: .45; }
+.zone-item-row.painting .zone-item-name { cursor: pointer; }
+.zone-paint-dock { position: sticky; bottom: 0; z-index: 60; margin: 10px -6px 0; padding: 10px; background: #fff; border-radius: 16px; box-shadow: 0 -6px 18px rgba(15,23,42,.14); }
+.zone-paint-dock.on { box-shadow: 0 -6px 18px rgba(15,23,42,.14), 0 0 0 2px #1f2a44 inset; }
+.zp-seg { display: flex; background: #eef1f6; border-radius: 10px; padding: 3px; margin-bottom: 8px; }
+.zp-seg button { flex: 1; border: 0; background: none; padding: 8px 4px; border-radius: 8px; font-size: 14px; font-weight: 800; color: #6b7690; }
+.zp-seg button.on { background: #1f2a44; color: #fff; }
+.zp-ppl { display: flex; gap: 6px; flex-wrap: wrap; }
+.zp-p { display: inline-flex; align-items: center; gap: 5px; min-height: 40px; padding: 6px 11px; border: 0; border-radius: 12px; font-size: 15px; font-weight: 800; background: #f1f5f9; color: #334155; }
+.zp-p small { font-size: 11px; font-weight: 700; opacity: .85; } .zp-p small.over { color: #b91c1c; opacity: 1; }
+.zp-p.wc0 { background: #dbeafe; color: #1e40af; } .zp-p.wc1 { background: #dcfce7; color: #166534; } .zp-p.wc2 { background: #fce7f3; color: #9d174d; } .zp-p.wc3 { background: #fef3c7; color: #92400e; }
+.zp-p.wc4 { background: #ede9fe; color: #5b21b6; } .zp-p.wc5 { background: #cffafe; color: #155e75; } .zp-p.wc6 { background: #ffe4e6; color: #9f1239; } .zp-p.wc7 { background: #ecfccb; color: #3f6212; }
+.zp-p.on { box-shadow: 0 0 0 3px #1f2a44 inset; }
+.zp-p.zp-clear { color: #475569; }
+.zp-tip { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12.5px; font-weight: 700; color: #6b7690; }
+.zone-paint-dock.on .zp-tip { color: #1f2a44; }
+.zp-tip span { flex: 1; } .zp-tip button { border: 0; border-radius: 9px; background: #1f2a44; color: #fff; font-weight: 800; font-size: 13px; padding: 7px 12px; }
