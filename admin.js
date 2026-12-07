@@ -3457,7 +3457,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 sel.type = 'button';
                 sel.className = 'zone-assign-select zone-fld-go';
                 sel.addEventListener('click', () => 찍어넣기(찍기정보, stage));   // 누른 칸의 단계로
-                fld.classList.add(찍을단계(뒷정리).indexOf(stage) >= 0 ? 'paint' : 'paint-dim');
+                fld.classList.add('paint');
             } else {
                 sel = createZoneAssignSelect(itemName, stage, value, effectiveActive, fields, workers, isActive, 뒷정리 ? '담당' : '기사 선택');
             }
@@ -3755,13 +3755,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         const i = ws.indexOf(name);
         return i < 0 ? '' : 'wc' + (i % 8);
     }
-    function 찍을단계(뒷정리) { return 뒷정리 ? ['시공'] : 찍기.stage === '둘' ? ['밑작업', '시공'] : [찍기.stage]; }
+    function 찍을단계(뒷정리) { return 뒷정리 ? ['시공'] : ['밑작업', '시공']; }   // 품목 이름을 누르면 둘 다
     function 찍어넣기(c, 칸단계) {
         if (찍기.who === null) return;
         const { itemName, fields, isActive, effectiveActive, 뒷정리, cur } = c;
         const 끝남 = (st) => isActive && !is매일(itemName) && !!(st === '밑작업' ? fields.밑작업완료 : fields.시공완료);
-        // 칸을 직접 누르면 그 칸 단계 (둘 다 고른 때는 둘 다), 품목 이름을 누르면 아래에서 고른 단계
-        const 단계들 = 칸단계 && !뒷정리 && 찍기.stage !== '둘' ? [칸단계] : 찍을단계(뒷정리);
+        // 칸을 누르면 그 칸 단계만, 품목 이름을 누르면 밑작업·시공 둘 다
+        const 단계들 = 칸단계 && !뒷정리 ? [칸단계] : 찍을단계(뒷정리);
         const stages = 단계들.filter(st => !끝남(st));
         if (!stages.length) { showToast(itemName + ' — 이미 끝난 일이라 바꿀 수 없어요'); return; }
         let who = 찍기.who;
@@ -3795,7 +3795,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         try { const r = 기사일감(null, 일감날); by = (r && r.by) || {}; } catch (e) { by = {}; }
         const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
         const 상태 = (n) => { const w = by[n]; if (!w || !w.pay) return ''; return w.value > w.goal * 1.05 ? '<small class="over">⚠많음</small>' : w.value < w.goal * 0.85 ? '<small>여유</small>' : '<small>알맞음</small>'; };
-        const segs = [['밑작업', '밑작업'], ['시공', '시공'], ['둘', '둘 다']].map(([k, l]) => '<button type="button" class="' + (찍기.stage === k ? 'on' : '') + '" onclick="setZonePaint(\'stage\',\'' + k + '\')">' + l + '</button>').join('');
         const ppl = workers.map((n, i) => '<button type="button" class="zp-p ' + 기사색(n) + (찍기.who === n ? ' on' : '') + '" data-w="' + i + '">' + esc(n) + 상태(n) + '</button>').join('') +
             '<button type="button" class="zp-p zp-clear' + (찍기.who === '' ? ' on' : '') + '" data-w="-1">✕ 비우기</button>';
         dock.onclick = (ev) => {
@@ -3803,12 +3802,11 @@ document.addEventListener('DOMContentLoaded', async () => {
             const i = +b.dataset.w;
             window.setZonePaint('who', i < 0 ? '' : workers[i]);
         };
-        const stTxt = 찍기.stage === '둘' ? '밑작업·시공' : 찍기.stage;
-        const tip = 찍기.who === null ? '사람을 고르면 품목을 눌러 바로 배정해요'
-            : 찍기.who === '' ? '✕ 비우기 · ' + stTxt + ' — 누른 품목의 담당을 비워요'
-            : '🖐 ' + esc(찍기.who) + ' · ' + stTxt + ' — 품목을 누르세요 (같은 사람이면 해제)';
+        const tip = 찍기.who === null ? '사람을 고르고 밑작업·시공 칸을 누르면 바로 배정해요'
+            : 찍기.who === '' ? '✕ 비우기 — 누른 칸의 담당을 비워요 (품목 이름은 둘 다)'
+            : '🖐 ' + esc(찍기.who) + ' — 밑작업·시공 칸을 누르세요 (품목 이름 = 둘 다, 같은 사람 = 해제)';
         dock.className = 'zone-paint-dock' + (찍기.who !== null ? ' on' : '');
-        dock.innerHTML = '<div class="zp-seg">' + segs + '</div><div class="zp-ppl">' + ppl + '</div>' +
+        dock.innerHTML = '<div class="zp-ppl">' + ppl + '</div>' +
             '<div class="zp-tip"><span>' + tip + '</span>' + (찍기.who !== null ? '<button type="button" onclick="setZonePaint(\'off\')">그만</button>' : '') + '</div>';
     }
 
