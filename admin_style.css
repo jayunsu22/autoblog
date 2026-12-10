@@ -3468,3 +3468,11 @@ body {
 .zp-tip { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12.5px; font-weight: 700; color: #6b7690; }
 .zone-paint-dock.on .zp-tip { color: #1f2a44; }
 .zp-tip span { flex: 1; } .zp-tip button { border: 0; border-radius: 9px; background: #1f2a44; color: #fff; font-weight: 800; font-size: 13px; padding: 7px 12px; }
+
+/* 찍기판 첫 줄: 사람 3명 + 오른쪽 💾 저장 (2026-12-10) */
+.zp-row1 { display: flex; gap: 6px; align-items: stretch; }
+.zp-row1 .zp-p { flex: 1 1 0; min-width: 0; justify-content: center; gap: 3px; padding: 6px 4px; white-space: nowrap; overflow: hidden; }
+.zp-row2 { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.zp-save { flex: none; min-height: 40px; padding: 6px 14px; border: 0; border-radius: 12px; background: #94a3b8; color: #fff; font-size: 15px; font-weight: 800; white-space: nowrap; }
+.zp-save.has { background: var(--primary-blue, #2563eb); }
+.zp-save b { display: inline-block; min-width: 20px; margin-left: 2px; padding: 1px 6px; border-radius: 99px; background: #fff; color: var(--primary-blue, #2563eb); font-size: 12px; }

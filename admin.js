@@ -3795,8 +3795,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         try { const r = 기사일감(null, 일감날); by = (r && r.by) || {}; } catch (e) { by = {}; }
         const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
         const 상태 = (n) => { const w = by[n]; if (!w || !w.pay) return ''; return w.value > w.goal * 1.05 ? '<small class="over">⚠많음</small>' : w.value < w.goal * 0.85 ? '<small>여유</small>' : '<small>알맞음</small>'; };
-        const ppl = workers.map((n, i) => '<button type="button" class="zp-p ' + 기사색(n) + (찍기.who === n ? ' on' : '') + '" data-w="' + i + '">' + esc(n) + 상태(n) + '</button>').join('') +
-            '<button type="button" class="zp-p zp-clear' + (찍기.who === '' ? ' on' : '') + '" data-w="-1">✕ 비우기</button>';
+        const 사람칸 = workers.map((n, i) => '<button type="button" class="zp-p ' + 기사색(n) + (찍기.who === n ? ' on' : '') + '" data-w="' + i + '">' + esc(n) + 상태(n) + '</button>');
+        const 비우기칸 = '<button type="button" class="zp-p zp-clear' + (찍기.who === '' ? ' on' : '') + '" data-w="-1">✕ 비우기</button>';
+        // 💾 저장 (12/10 사장님): 첫 줄 = 사람 3명 + 오른쪽 저장. 나머지 사람·비우기는 둘째 줄
+        const 바뀐수 = zonePendingChanges.size;
+        const 저장칸 = '<button type="button" class="zp-save' + (바뀐수 ? ' has' : '') + '" onclick="saveZonePendingChanges()">저장' + (바뀐수 ? ' <b>' + 바뀐수 + '</b>' : '') + '</button>';
+        const ppl = '<div class="zp-row1">' + 사람칸.slice(0, 3).join('') + 저장칸 + '</div>' +
+            '<div class="zp-row2">' + 사람칸.slice(3).join('') + 비우기칸 + '</div>';
         dock.onclick = (ev) => {
             const b = ev.target.closest('[data-w]'); if (!b) return;
             const i = +b.dataset.w;
@@ -3806,7 +3811,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             : 찍기.who === '' ? '✕ 비우기 — 누른 칸의 담당을 비워요 (품목 이름은 둘 다)'
             : '🖐 ' + esc(찍기.who) + ' — 밑작업·시공 칸을 누르세요 (품목 이름 = 둘 다, 같은 사람 = 해제)';
         dock.className = 'zone-paint-dock' + (찍기.who !== null ? ' on' : '');
-        dock.innerHTML = '<div class="zp-ppl">' + ppl + '</div>' +
+        dock.innerHTML = ppl +
             '<div class="zp-tip"><span>' + tip + '</span>' + (찍기.who !== null ? '<button type="button" onclick="setZonePaint(\'off\')">그만</button>' : '') + '</div>';
     }
 
