@@ -356,9 +356,12 @@
                     <input type="checkbox" id="galleryTypeCleanup" onchange="toggleGalleryTypeFilter('뒷정리')"> 🧹 현장정리
                 </label>
                 <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; justify-content: flex-end;">
+                    <span hidden>
+                    <!-- 12/16 사장님: 확인할 게 있어 다운로드 두 버튼 잠시 숨김 (span hidden). 지우면 다시 보임 -->
                     <!-- ⬇ 다운로드 (12/16): 지금 보이는 사진(체크·구역 탭) 전부. 구역표시 = 사진 아래 '구역 · 품목' 띠를 넣어서 -->
                     <button type="button" onclick="downloadGalleryPhotos(false)" style="padding: 8px 12px; font-size: 12.5px; font-weight: 800; background: #fff; color: var(--primary-blue); border: 1.5px solid var(--primary-blue); border-radius: 8px; cursor: pointer; white-space: nowrap;">⬇ 전체 다운로드</button>
                     <button type="button" onclick="downloadGalleryPhotos(true)" style="padding: 8px 12px; font-size: 12.5px; font-weight: 800; background: #fff; color: var(--primary-blue); border: 1.5px solid var(--primary-blue); border-radius: 8px; cursor: pointer; white-space: nowrap;">🏷 구역표시 다운로드</button>
+                    </span>
                     <button type="button" onclick="copyGalleryShareLink()" style="padding: 8px 14px; font-size: 12.5px; font-weight: 800; background: var(--primary-blue); color: white; border: none; border-radius: 8px; cursor: pointer; white-space: nowrap;">🔗 공유복사</button>
                 </div>
             </div>
