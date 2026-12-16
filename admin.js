@@ -1290,6 +1290,69 @@ document.addEventListener('DOMContentLoaded', async () => {
         copyLink(`${GALLERY_APP_BASE_URL}/${galleryActiveRecordId}${query ? `?${query}` : ''}`);
     };
 
+    /* ⬇ 사진 전체 다운로드 (12/16 사장님) — 지금 보이는 사진(체크한 종류·고른 구역 탭) 전부를 폰에 저장.
+       withLabel: 사진 아래에 '구역 · 품목' 띠를 그려 넣어 저장 (구역표시 다운로드).
+       사진은 Airtable 에 있고 CORS 가 열려 있어 fetch → canvas 로 그릴 수 있다.
+       한 장씩 내려받는다 — 크롬이 처음 한 번 '여러 파일 다운로드 허용?' 을 물으면 허용을 눌러야 한다. */
+    window.downloadGalleryPhotos = async function(withLabel) {
+        const photos = galleryFilteredPhotos.slice();
+        if (!photos.length) { showToast('내려받을 사진이 없습니다', 'error'); return; }
+        const d = new Date(), 날 = String(d.getFullYear() % 100) + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') +
+            '_' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0');
+        let 된 = 0, 실패 = 0;
+        for (let i = 0; i < photos.length; i++) {
+            const p = photos[i];
+            showLoading(`사진 내려받는 중... ${i + 1} / ${photos.length}${withLabel ? ' (구역표시)' : ''}`);
+            try {
+                const res = await fetchWithTimeout(p.url, {}, 30000);
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                let blob = await res.blob();
+                if (withLabel) blob = await galleryLabelPhoto(blob, galleryPhotoLabel(p));
+                // 파일 이름은 영문·숫자만 — 크롬은 한글 이름을 'download' 로 바꿔 버린다 (시험에서 확인). 구역은 구역표시 사진 안에 글씨로
+                galleryDownloadBlob(blob, `site_${날}_${String(i + 1).padStart(2, '0')}${withLabel ? '_zone' : ''}.jpg`);
+                된++;
+                await new Promise(r => setTimeout(r, 450));   // 한꺼번에 몰리면 브라우저가 일부를 버린다
+            } catch (e) {
+                console.warn('사진 내려받기 실패', p.url, e);
+                실패++;
+            }
+        }
+        hideLoading();
+        showToast(실패 ? `${된}장 저장, ${실패}장 실패 — 다시 눌러 보세요` : `${된}장 저장했습니다 (다운로드 폴더)`, 실패 ? 'error' : 'success');
+    };
+    function galleryPhotoLabel(p) {
+        return [p.구역, p.품목명 && p.품목명 !== p.구역 ? p.품목명 : ''].filter(Boolean).join(' · ');
+    }
+    // 사진 아래쪽에 반투명 검은 띠 + 흰 글씨로 '거실 · 거실수납장'
+    async function galleryLabelPhoto(blob, label) {
+        const url = URL.createObjectURL(blob);
+        try {
+            const img = await new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = url; });
+            const w = img.naturalWidth, h = img.naturalHeight;
+            const c = document.createElement('canvas'); c.width = w; c.height = h;
+            const g = c.getContext('2d');
+            g.drawImage(img, 0, 0);
+            if (label) {
+                let fs = Math.round(Math.min(w, h) * 0.06);
+                g.font = `800 ${fs}px "Noto Sans KR", "Malgun Gothic", sans-serif`;
+                while (fs > 12 && g.measureText(label).width > w * 0.9) { fs -= 2; g.font = `800 ${fs}px "Noto Sans KR", "Malgun Gothic", sans-serif`; }
+                const band = Math.round(fs * 1.9);
+                g.fillStyle = 'rgba(15, 23, 42, 0.72)';
+                g.fillRect(0, h - band, w, band);
+                g.fillStyle = '#fff';
+                g.textAlign = 'center'; g.textBaseline = 'middle';
+                g.fillText(label, w / 2, h - band / 2);
+            }
+            return await new Promise(ok => c.toBlob(b => ok(b || blob), 'image/jpeg', 0.92));
+        } finally { URL.revokeObjectURL(url); }
+    }
+    function galleryDownloadBlob(blob, name) {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = name;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    }
+
     // 한글을 base64url 로. URLSearchParams 가 다시 % 로 감싸지 않도록 +, /, = 를 빼고 -, _ 만 쓴다.
     function toBase64Url(text) {
         const bytes = new TextEncoder().encode(text);
